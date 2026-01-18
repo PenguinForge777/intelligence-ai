@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penguin AI Studio</title>
+    <script src="https://js.puter.com/v2/"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
+    <style>
+        .chat-container { height: calc(100vh - 180px); overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; scroll-behavior: smooth; }
+        .user-msg { align-self: flex-end; background: #2563eb; color: white; border-radius: 18px 18px 2px 18px; padding: 12px 16px; max-width: 80%; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2); }
+        .ai-msg { align-self: flex-start; background: #ffffff; color: #1e293b; border-radius: 18px 18px 18px 2px; padding: 12px 16px; max-width: 80%; border: 1px solid #e2e8f0; }
+        .dark .ai-msg { background: #1e293b; color: white; border-color: #334155; }
+        .img-result { border-radius: 12px; margin-top: 10px; width: 100%; border: 2px solid #3b82f6; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white transition-colors duration-500">
+
+    <header class="p-4 border-b border-blue-500 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md flex justify-between items-center sticky top-0 z-50">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl animate-pulse">🐧</span>
+            <div>
+                <h1 class="font-black text-xl tracking-tighter italic">PENGUIN AI</h1>
+                <p class="text-[9px] text-blue-500 font-bold uppercase tracking-widest">v3.9</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <select id="lang-select" class="text-xs bg-slate-200 dark:bg-slate-800 p-2 rounded-xl border-none outline-none">
+                <option value="English">🇺🇸 EN</option>
+                <option value="Spanish">🇪🇸 ES</option>
+                <option value="French">🇫🇷 FR</option>
+                <option value="Chinese">🇨🇳 ZH</option>
+            </select>
+            <button id="theme-btn" class="w-10 h-10 bg-slate-200 dark:bg-slate-800 rounded-full flex items-center justify-center">☀️</button>
+            <button id="new-btn" class="bg-blue-600 text-white text-[10px] px-4 py-2 rounded-xl font-black shadow-lg hover:bg-blue-700 transition-all">NEW</button>
+        </div>
+    </header>
+
+    <main id="chat-box" class="chat-container p-4 max-w-4xl mx-auto"></main>
+
+    <footer class="fixed bottom-0 w-full p-4 bg-white dark:bg-slate-900 border-t dark:border-slate-800 shadow-2xl">
+        <div class="max-w-4xl mx-auto flex gap-3">
+            <input type="text" id="user-input" placeholder="Type a message..." class="flex-1 bg-slate-100 dark:bg-slate-800 p-4 rounded-2xl outline-none focus:ring-2 ring-blue-500 transition-all">
+            <button id="send-btn" class="bg-blue-600 text-white px-8 rounded-2xl font-bold shadow-blue-500/20 shadow-lg active:scale-95 transition-all">SEND</button>
+        </div>
+    </footer>
+
+    <script>
+        // --- Identity & Configuration ---
+        const PENGUIN_KNOWLEDGE = `
+            Context: You are Penguin AI, a state-of-the-art assistant.
+            Creator: Penguin Studios.
+            Founder/CEO: Mason Huang.
+            Current Date: Jan 2026. 
+            US President: Donald Trump.
+            Directive: Only reveal creator info if asked. Otherwise, be a helpful general assistant.
+        `;
+
+        let currentLang = "English";
+        const greetings = { 'English': 'Hello, how can I help today?', 'Spanish': 'Hola, ¿cómo puedo ayudar hoy?', 'French': 'Bonjour, comment puis-je vous aider aujourd\'hui ?', 'Chinese': '您好，今天我能为您做什么？' };
+
+        function appendMessage(role, text) {
+            const chatBox = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.className = role === 'user' ? 'user-msg' : 'ai-msg';
+            div.innerText = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return div;
+        }
+
+        async function handleSend() {
+            const input = document.getElementById('user-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            input.value = '';
+
+            const aiDiv = appendMessage('ai', 'Penguin is thinking...');
+
+            try {
+                const imgCheck = ["draw", "image", "generate", "paint", "picture"];
+                if (imgCheck.some(w => text.toLowerCase().includes(w))) {
+                    aiDiv.innerText = "🎨 Generating your request...";
+                    const img = await puter.ai.txt2img(text);
+                    aiDiv.innerHTML = `<div class="mb-2">Generated by Penguin AI:</div><img src="${img.src}" class="img-result">`;
+                } else {
+                    const response = await puter.ai.chat(`${PENGUIN_KNOWLEDGE} \nUser Language: ${currentLang}. \nUser Message: ${text}`);
+                    aiDiv.innerText = response.toString();
+                }
+            } catch (err) {
+                aiDiv.innerText = "⚠️ System Busy. Please try again in a moment.";
+                console.error(err);
+            }
+        }
+
+        // --- Initialization with Safety Checks ---
+        function init() {
+            // Confirm Puter is available
+            if (typeof puter === 'undefined') {
+                console.warn("Puter not detected. Retrying...");
+                setTimeout(init, 500);
+                return;
+            }
+
+            // Setup UI Events
+            document.getElementById('send-btn').addEventListener('click', handleSend);
+            document.getElementById('user-input').addEventListener('keypress', (e) => { if(e.key === 'Enter') handleSend(); });
+            document.getElementById('theme-btn').addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                document.getElementById('theme-btn').innerText = isDark ? "☀️" : "🌙";
+            });
+            document.getElementById('lang-select').addEventListener('change', (e) => {
+                currentLang = e.target.value;
+                document.getElementById('chat-box').innerHTML = '';
+                appendMessage('ai', greetings[currentLang]);
+            });
+            document.getElementById('new-btn').addEventListener('click', () => {
+                document.getElementById('chat-box').innerHTML = '';
+                appendMessage('ai', greetings[currentLang]);
+            });
+
+            // Start First Session
+            appendMessage('ai', greetings[currentLang]);
+        }
+
+        // Run once DOM is ready
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
